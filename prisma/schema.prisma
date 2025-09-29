@@ -1,0 +1,250 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  username      String   @unique
+  password      String
+  name          String?
+  bio           String?
+  avatar        String?
+  isAdmin       Boolean  @default(false)
+  isActive      Boolean  @default(true)
+  isBanned      Boolean  @default(false)
+  bannedReason  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  watchlist     WatchlistItem[]
+  rolls         Roll[]
+  likes         Like[]
+  adminLogs     ModerationLog[] @relation("AdminModeration")
+  userLogs      ModerationLog[] @relation("UserModeration")
+
+  @@map("users")
+}
+
+model Movie {
+  id              String   @id @default(cuid())
+  tmdbId          Int      @unique
+  title           String
+  originalTitle   String?
+  overview        String?
+  posterPath      String?
+  backdropPath    String?
+  releaseDate     DateTime?
+  voteAverage     Float?
+  voteCount       Int?
+  popularity      Float?
+  adult           Boolean  @default(false)
+  runtime         Int?
+  status          String?
+  tagline         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  genres          MovieGenre[]
+  watchlistItems  WatchlistItem[]
+  rolls           Roll[]
+  streamingProviders StreamingProviderMovie[]
+
+  @@map("movies")
+}
+
+model TVSeries {
+  id              String   @id @default(cuid())
+  tmdbId          Int      @unique
+  name            String
+  originalName    String?
+  overview        String?
+  posterPath      String?
+  backdropPath    String?
+  firstAirDate    DateTime?
+  lastAirDate     DateTime?
+  voteAverage     Float?
+  voteCount       Int?
+  popularity      Float?
+  adult           Boolean  @default(false)
+  episodeRunTime  Int?
+  numberOfSeasons Int?
+  numberOfEpisodes Int?
+  status          String?
+  tagline         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  genres          TVSeriesGenre[]
+  watchlistItems  WatchlistItem[]
+  rolls           Roll[]
+  streamingProviders StreamingProviderTVSeries[]
+
+  @@map("tv_series")
+}
+
+model Genre {
+  id          Int     @id
+  name        String  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  movieGenres MovieGenre[]
+  tvSeriesGenres TVSeriesGenre[]
+
+  @@map("genres")
+}
+
+model MovieGenre {
+  id      String @id @default(cuid())
+  movieId String
+  genreId Int
+
+  movie   Movie  @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  genre   Genre  @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@unique([movieId, genreId])
+  @@map("movie_genres")
+}
+
+model TVSeriesGenre {
+  id        String @id @default(cuid())
+  tvSeriesId String
+  genreId   Int
+
+  tvSeries  TVSeries @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+  genre     Genre     @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@unique([tvSeriesId, genreId])
+  @@map("tv_series_genres")
+}
+
+model StreamingProvider {
+  id          String @id @default(cuid())
+  name        String
+  logoPath    String?
+  priority    Int    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  movieProviders  StreamingProviderMovie[]
+  tvSeriesProviders StreamingProviderTVSeries[]
+
+  @@map("streaming_providers")
+}
+
+model StreamingProviderMovie {
+  id               String @id @default(cuid())
+  movieId          String
+  providerId       String
+  link             String?
+  countryCode      String?
+  addedAt          DateTime @default(now())
+
+  movie            Movie            @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  provider         StreamingProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([movieId, providerId, countryCode])
+  @@map("streaming_provider_movies")
+}
+
+model StreamingProviderTVSeries {
+  id               String @id @default(cuid())
+  tvSeriesId       String
+  providerId       String
+  link             String?
+  countryCode      String?
+  addedAt          DateTime @default(now())
+
+  tvSeries         TVSeries         @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+  provider         StreamingProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([tvSeriesId, providerId, countryCode])
+  @@map("streaming_provider_tv_series")
+}
+
+model WatchlistItem {
+  id          String   @id @default(cuid())
+  userId      String
+  movieId     String?
+  tvSeriesId  String?
+  addedAt     DateTime @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie       Movie?    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  tvSeries    TVSeries? @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+
+  likes       Like[]
+
+  @@unique([userId, movieId])
+  @@unique([userId, tvSeriesId])
+  @@map("watchlist_items")
+}
+
+model Roll {
+  id          String   @id @default(cuid())
+  userId      String
+  movieId     String?
+  tvSeriesId  String?
+  title       String
+  posterPath  String?
+  rating      Float?
+  year        Int?
+  genres      String?
+  overview    String?
+  spunAt      DateTime @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie       Movie?    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  tvSeries    TVSeries? @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+
+  likes       Like[]
+
+  @@map("rolls")
+}
+
+model Like {
+  id              String   @id @default(cuid())
+  userId          String
+  rollId          String?
+  watchlistItemId String?
+  createdAt       DateTime @default(now())
+
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roll            Roll?           @relation(fields: [rollId], references: [id], onDelete: Cascade)
+  watchlistItem   WatchlistItem?  @relation(fields: [watchlistItemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, rollId])
+  @@unique([userId, watchlistItemId])
+  @@map("likes")
+}
+
+model ModerationLog {
+  id          String   @id @default(cuid())
+  adminId     String
+  userId      String?
+  action      String
+  entityType  String
+  entityId    String?
+  reason      String?
+  metadata    String?
+  createdAt   DateTime @default(now())
+
+  admin       User     @relation("AdminModeration", fields: [adminId], references: [id])
+  user        User?    @relation("UserModeration", fields: [userId], references: [id])
+
+  @@map("moderation_logs")
+}

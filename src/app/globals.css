@@ -1,0 +1,390 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.625rem;
+  /* Retro Film Color Palette */
+  --background: oklch(0.08 0.015 45); /* Deep black with warm sepia undertone */
+  --foreground: oklch(0.95 0.02 75); /* Off-white, warm cream */
+  --card: oklch(0.12 0.02 50); /* Slightly lighter black */
+  --card-foreground: oklch(0.92 0.025 70); /* Warm off-white */
+  --popover: oklch(0.12 0.02 50);
+  --popover-foreground: oklch(0.92 0.025 70);
+  --primary: oklch(0.65 0.08 35); /* Warm sepia brown */
+  --primary-foreground: oklch(0.95 0.02 75);
+  --secondary: oklch(0.18 0.015 40);
+  --secondary-foreground: oklch(0.92 0.025 70);
+  --muted: oklch(0.15 0.01 45);
+  --muted-foreground: oklch(0.75 0.02 60);
+  --accent: oklch(0.25 0.03 30);
+  --accent-foreground: oklch(0.95 0.02 75);
+  --destructive: oklch(0.6 0.15 20);
+  --border: oklch(0.25 0.02 40);
+  --input: oklch(0.18 0.015 40);
+  --ring: oklch(0.65 0.08 35);
+  --chart-1: oklch(0.65 0.08 35);
+  --chart-2: oklch(0.5 0.06 40);
+  --chart-3: oklch(0.35 0.04 45);
+  --chart-4: oklch(0.7 0.09 30);
+  --chart-5: oklch(0.6 0.07 35);
+  --sidebar: oklch(0.12 0.02 50);
+  --sidebar-foreground: oklch(0.92 0.025 70);
+  --sidebar-primary: oklch(0.65 0.08 35);
+  --sidebar-primary-foreground: oklch(0.95 0.02 75);
+  --sidebar-accent: oklch(0.18 0.015 40);
+  --sidebar-accent-foreground: oklch(0.92 0.025 70);
+  --sidebar-border: oklch(0.25 0.02 40);
+  --sidebar-ring: oklch(0.65 0.08 35);
+}
+
+.dark {
+  --background: oklch(0.04 0.01 40);
+  --foreground: oklch(0.92 0.025 70);
+  --card: oklch(0.08 0.015 45);
+  --card-foreground: oklch(0.90 0.02 70);
+  --popover: oklch(0.08 0.015 45);
+  --popover-foreground: oklch(0.90 0.02 70);
+  --primary: oklch(0.55 0.07 30);
+  --primary-foreground: oklch(0.95 0.02 75);
+  --secondary: oklch(0.12 0.01 40);
+  --secondary-foreground: oklch(0.90 0.02 70);
+  --muted: oklch(0.10 0.01 42);
+  --muted-foreground: oklch(0.70 0.02 60);
+  --accent: oklch(0.20 0.025 35);
+  --accent-foreground: oklch(0.95 0.02 75);
+  --destructive: oklch(0.55 0.13 18);
+  --border: oklch(0.20 0.015 38);
+  --input: oklch(0.12 0.01 40);
+  --ring: oklch(0.55 0.07 30);
+  --chart-1: oklch(0.55 0.07 30);
+  --chart-2: oklch(0.45 0.05 35);
+  --chart-3: oklch(0.30 0.04 40);
+  --chart-4: oklch(0.6 0.08 25);
+  --chart-5: oklch(0.5 0.06 30);
+  --sidebar: oklch(0.08 0.015 45);
+  --sidebar-foreground: oklch(0.90 0.02 70);
+  --sidebar-primary: oklch(0.55 0.07 30);
+  --sidebar-primary-foreground: oklch(0.95 0.02 75);
+  --sidebar-accent: oklch(0.12 0.01 40);
+  --sidebar-accent-foreground: oklch(0.90 0.02 70);
+  --sidebar-border: oklch(0.20 0.015 38);
+  --sidebar-ring: oklch(0.55 0.07 30);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+}
+
+/* Retro Film Aesthetic Styles */
+@layer utilities {
+  /* Film grain texture overlay */
+  .film-grain {
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .film-grain::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-image: 
+      repeating-linear-gradient(
+        45deg,
+        transparent,
+        transparent 2px,
+        rgba(255, 255, 255, 0.03) 2px,
+        rgba(255, 255, 255, 0.03) 4px
+      ),
+      repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.03) 2px,
+        rgba(0, 0, 0, 0.03) 4px
+      );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Vintage film border */
+  .vintage-border {
+    border: 3px solid;
+    border-image: linear-gradient(45deg, #8B4513, #D2691E, #CD853F, #8B4513) 1;
+    box-shadow: 
+      0 0 20px rgba(139, 69, 19, 0.3),
+      inset 0 0 20px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Film strip pattern */
+  .film-strip {
+    background-image: repeating-linear-gradient(
+      90deg,
+      #000 0px,
+      #000 10px,
+      #fff 10px,
+      #fff 12px,
+      #000 12px,
+      #000 22px
+    );
+    background-size: 22px 100%;
+  }
+
+  /* Projector light effect */
+  .projector-light {
+    background: radial-gradient(
+      ellipse at center,
+      rgba(255, 255, 255, 0.1) 0%,
+      rgba(255, 255, 255, 0.05) 40%,
+      transparent 70%
+    );
+  }
+
+  /* Retro button style */
+  .retro-button {
+    background: linear-gradient(135deg, #8B4513 0%, #A0522D 100%);
+    border: 2px solid #654321;
+    color: #F5DEB3;
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+    box-shadow: 
+      0 4px 8px rgba(0, 0, 0, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    transition: all 0.3s ease;
+  }
+
+  .retro-button:hover {
+    background: linear-gradient(135deg, #A0522D 0%, #8B4513 100%);
+    transform: translateY(-2px);
+    box-shadow: 
+      0 6px 12px rgba(0, 0, 0, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+
+  /* Spinning animation for the camera roll */
+  @keyframes spin-roll {
+    0% {
+      transform: rotateY(0deg) rotateX(0deg);
+    }
+    25% {
+      transform: rotateY(90deg) rotateX(15deg);
+    }
+    50% {
+      transform: rotateY(180deg) rotateX(0deg);
+    }
+    75% {
+      transform: rotateY(270deg) rotateX(-15deg);
+    }
+    100% {
+      transform: rotateY(360deg) rotateX(0deg);
+    }
+  }
+
+  .spin-roll {
+    animation: spin-roll 2s cubic-bezier(0.4, 0, 0.2, 1);
+    transform-style: preserve-3d;
+  }
+
+  /* Vintage card style */
+  .vintage-card {
+    background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+    border: 1px solid #444;
+    box-shadow: 
+      0 8px 32px rgba(0, 0, 0, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .vintage-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  }
+
+  /* Sepia tone effect */
+  .sepia-tone {
+    filter: sepia(0.3) contrast(1.1) brightness(1.05);
+  }
+
+  /* Film reel style */
+  .film-reel {
+    background: radial-gradient(circle, #333 30%, #666 31%, #666 35%, #333 36%, #333 65%, #666 66%, #666 70%, #333 71%);
+    border-radius: 50%;
+    position: relative;
+    margin: 0 auto;
+    transition: transform 0.3s ease;
+  }
+
+  .film-reel::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 30%;
+    height: 30%;
+    background: #111;
+    border-radius: 50%;
+  }
+
+  /* Loading animation for film reel */
+  @keyframes film-reel-spin {
+    0% {
+      transform: rotate(0deg);
+    }
+    100% {
+      transform: rotate(360deg);
+    }
+  }
+
+  .film-reel-spinning {
+    animation: film-reel-spin 1s linear infinite;
+  }
+
+  /* Retro text effects */
+  .retro-title {
+    font-family: 'Courier New', monospace;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    text-shadow: 
+      2px 2px 4px rgba(0, 0, 0, 0.8),
+      0 0 20px rgba(255, 255, 255, 0.1);
+    background: linear-gradient(45deg, #F5DEB3, #FFE4B5, #F5DEB3);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Vintage star rating */
+  .vintage-star {
+    color: #DAA520;
+    text-shadow: 0 0 3px rgba(218, 165, 32, 0.5);
+  }
+
+  /* Camera roll container - Rectangle styling with site colors */
+  .camera-roll {
+    perspective: 2000px;
+    width: 100%;
+    max-width: 26rem;
+    height: 10rem;
+    margin: 0 auto;
+    transform-style: preserve-3d;
+  }
+
+  .camera-roll-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    text-align: center;
+    transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform-style: preserve-3d;
+    background: linear-gradient(135deg, #92400e 0%, #d97706 50%, #fbbf24 100%);
+    border-radius: 1rem;
+    box-shadow: 
+      0 20px 40px rgba(0, 0, 0, 0.4),
+      0 0 0 2px rgba(146, 64, 14, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    border: 3px solid #d97706;
+  }
+
+  .camera-roll-inner::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    border: 2px solid rgba(218, 165, 32, 0.3);
+    border-radius: 8px;
+    pointer-events: none;
+  }
+
+  .camera-roll-inner::after {
+    content: '';
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    border: 1px solid rgba(245, 222, 179, 0.1);
+    border-radius: 4px;
+    pointer-events: none;
+  }
+
+  /* Fade in animation */
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .fade-in {
+    animation: fadeIn 0.8s ease-out;
+  }
+
+  /* Glow effect for important elements */
+  .glow-effect {
+    box-shadow: 
+      0 0 20px rgba(255, 255, 255, 0.1),
+      0 0 40px rgba(255, 255, 255, 0.05);
+  }
+}
