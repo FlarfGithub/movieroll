@@ -1,46 +1,44 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { registerUser } from '@/lib/auth'
-import { z } from 'zod'
+import { Prisma } from "@/generated/prisma/client"
+import { NextResponse } from "next/server"
+import { registerSchema } from "@/lib/auth"
+import { BusyError, hashPassword, takeAttempt } from "@/lib/credentials"
+import { prisma } from "@/lib/db"
+import { apiError, readJson } from "@/lib/http"
+import { hasOffensiveText } from "@/lib/content-filter"
+import { emailDeliveryAvailable, sendAccountEmail, verificationRequired } from "@/lib/account-email"
 
-const registerSchema = z.object({
-  username: z.string().min(3, 'Username must be at least 3 characters').max(20, 'Username must be at most 20 characters'),
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-  name: z.string().optional(),
-})
+export async function POST(request: Request) {
+  const result = registerSchema.safeParse(await readJson(request))
+  if (!result.success) return apiError(result.error.issues[0].message, 400)
+  const { email, username, name, password } = result.data
+  if (hasOffensiveText(username, name)) return apiError("Please choose a username and name without offensive language.", 400)
+  if (verificationRequired() && !emailDeliveryAvailable()) return apiError("Account email delivery is not configured. Please contact the administrator.", 503)
 
-export async function POST(request: NextRequest) {
+  if (!takeAttempt("register:all", 20, 60_000) || !takeAttempt("register:" + email.toLowerCase(), 4, 60 * 60_000)) {
+    return apiError("Too many registration attempts. Please try again later.", 429)
+  }
+
   try {
-    const body = await request.json()
-    
-    const validatedFields = registerSchema.safeParse(body)
-    
-    if (!validatedFields.success) {
-      return NextResponse.json(
-        { error: 'Invalid input data', details: validatedFields.error.issues },
-        { status: 400 }
-      )
-    }
-
-    const user = await registerUser(validatedFields.data)
-
-    return NextResponse.json(
-      { message: 'User created successfully', user },
-      { status: 201 }
-    )
+    const hashedPassword = await hashPassword(password)
+    await prisma.$transaction(async tx => {
+      const account = await tx.user.create({
+        data: { email: email.toLowerCase(), username: username.toLowerCase(), name: name || null, password: hashedPassword },
+        select: { id: true },
+      })
+      // Check after inserting, inside the same write transaction. Concurrent
+      // registrations cannot both become the first administrator.
+      if (await tx.user.count() === 1) {
+        await tx.user.update({ where: { id: account.id }, data: { isAdmin: true } })
+      }
+    })
+    const required = verificationRequired()
+    const sent = required ? await sendAccountEmail(email.toLowerCase(), "verify").catch(() => false) : false
+    return NextResponse.json({ created: true, verificationRequired: required, verificationSent: sent }, { status: 201 })
   } catch (error) {
-    console.error('Registration error:', error)
-    
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      )
+    if (error instanceof BusyError) return apiError(error.message, 429)
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return apiError("An account already uses those details.", 409)
     }
-
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    return apiError("MovieRoll could not create your account.", 500)
   }
 }

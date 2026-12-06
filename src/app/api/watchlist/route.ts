@@ -1,127 +1,61 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { movieService } from '@/lib/movie-service'
-import { tmdb } from '@/lib/tmdb'
+import { NextResponse } from "next/server"
+import { currentUser } from "@/lib/auth"
+import { findTitle, hasCompleteMetadata, titleKeySchema } from "@/lib/catalog"
+import { prisma } from "@/lib/db"
+import { allowMutation, apiError, pageNumber, readJson } from "@/lib/http"
+import { savedTitles, storeTitle } from "@/lib/library"
 
-export async function GET(request: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions)
-    
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const watchlist = await movieService.getUserWatchlist(session.user.id)
-
-    // Format the response
-    const formattedWatchlist = watchlist.map((item) => {
-      const isMovie = item.movie !== null
-      const baseItem = isMovie ? item.movie : item.tvSeries!
-      
-      return {
-        id: item.id,
-        userId: item.userId,
-        movieId: item.movieId,
-        tvSeriesId: item.tvSeriesId,
-        addedAt: item.addedAt,
-        title: isMovie ? baseItem.title : baseItem.name,
-        originalTitle: isMovie ? baseItem.originalTitle : baseItem.originalName,
-        overview: baseItem.overview,
-        posterPath: baseItem.posterPath,
-        backdropPath: baseItem.backdropPath,
-        releaseDate: isMovie ? baseItem.releaseDate : baseItem.firstAirDate,
-        voteAverage: baseItem.voteAverage,
-        voteCount: baseItem.voteCount,
-        popularity: baseItem.popularity,
-        adult: baseItem.adult,
-        runtime: isMovie ? baseItem.runtime : baseItem.episodeRunTime?.[0],
-        status: baseItem.status,
-        tagline: baseItem.tagline,
-        type: isMovie ? 'movie' : 'tv',
-        year: isMovie 
-          ? baseItem.releaseDate ? new Date(baseItem.releaseDate).getFullYear() : null
-          : baseItem.firstAirDate ? new Date(baseItem.firstAirDate).getFullYear() : null,
-        likeCount: item.likes.length,
-        isLiked: item.likes.some(like => like.userId === session.user.id),
-      }
-    })
-
-    return NextResponse.json(formattedWatchlist)
-  } catch (error) {
-    console.error('Error fetching watchlist:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch watchlist' },
-      { status: 500 }
-    )
+export async function GET(request: Request) {
+  const user = await currentUser()
+  if (!user) return apiError("Sign in to see your watchlist.", 401)
+  const params = new URL(request.url).searchParams
+  if (params.has("tmdbId")) {
+    const key = titleKeySchema.safeParse({ type: params.get("type"), tmdbId: Number(params.get("tmdbId")) })
+    if (!key.success) return apiError("Choose a valid title.", 400)
+    const { type, tmdbId } = key.data
+    const media = type === "movie" ? { movie: { tmdbId } } : { tvSeries: { tmdbId } }
+    const item = await prisma.watchlistItem.findFirst({ where: { userId: user.id, ...media }, select: { id: true } })
+    return NextResponse.json(item)
   }
+  return NextResponse.json(await savedTitles(user.id, pageNumber(params.get("page"))))
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
+  const user = await currentUser()
+  if (!user) return apiError("Sign in to save titles.", 401)
+  if (!allowMutation(user.id, "watchlist")) return apiError("Too many watchlist updates. Try again in a minute.", 429)
+  const result = titleKeySchema.safeParse(await readJson(request))
+  if (!result.success) return apiError("Choose a valid title.", 400)
+  const { type, tmdbId, imdbId } = result.data
+
   try {
-    const session = await getServerSession(authOptions)
-    
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const { tmdbId, type } = await request.json()
-
-    if (!tmdbId || !type) {
-      return NextResponse.json(
-        { error: 'tmdbId and type are required' },
-        { status: 400 }
-      )
-    }
-
-    let movieId: string | undefined
-    let tvSeriesId: string | undefined
-
-    if (type === 'movie') {
-      // Fetch movie from TMDb
-      const tmdbMovie = await tmdb.getMovieById(tmdbId)
-      
-      // Ensure movie exists in database
-      const movie = await movieService.ensureMovieExists(tmdbMovie)
-      movieId = movie.id
-    } else if (type === 'tv') {
-      // Fetch TV series from TMDb
-      const tmdbTVShow = await tmdb.getTVShowById(tmdbId)
-      
-      // Ensure TV series exists in database
-      const tvSeries = await movieService.ensureTVSeriesExists(tmdbTVShow)
-      tvSeriesId = tvSeries.id
+    let relation: { movieId?: string; tvSeriesId?: string } | null
+    if (type === "movie") {
+      const row = await prisma.movie.findUnique({ where: { tmdbId }, select: { id: true } })
+      relation = row ? { movieId: row.id } : null
     } else {
-      return NextResponse.json(
-        { error: 'Invalid type. Must be "movie" or "tv"' },
-        { status: 400 }
-      )
+      const row = await prisma.tVSeries.findUnique({ where: { tmdbId }, select: { id: true } })
+      relation = row ? { tvSeriesId: row.id } : null
     }
 
-    // Add to watchlist
-    const watchlistItem = await movieService.addToWatchlist(
-      session.user.id,
-      movieId,
-      tvSeriesId
-    )
+    // Let existing saves remain usable even if their catalog entry changes.
+    if (relation) {
+      const saved = await prisma.watchlistItem.findFirst({ where: { userId: user.id, ...relation }, select: { id: true } })
+      if (saved) return NextResponse.json(saved)
+    }
+    const title = await findTitle(type, tmdbId, imdbId)
+    if (!title) return apiError("Title not found.", 404)
+    if (!hasCompleteMetadata(title)) return apiError("This title is waiting for its poster and synopsis to download.", 409)
+    relation = await storeTitle(title)
 
-    return NextResponse.json({
-      message: 'Added to watchlist successfully',
-      item: watchlistItem,
+    const unique = relation.movieId
+      ? { userId_movieId: { userId: user.id, movieId: relation.movieId } }
+      : { userId_tvSeriesId: { userId: user.id, tvSeriesId: relation.tvSeriesId! } }
+    const item = await prisma.watchlistItem.upsert({
+      where: unique, create: { userId: user.id, ...relation }, update: {}, select: { id: true },
     })
-  } catch (error) {
-    console.error('Error adding to watchlist:', error)
-    
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      )
-    }
-
-    return NextResponse.json(
-      { error: 'Failed to add to watchlist' },
-      { status: 500 }
-    )
+    return NextResponse.json(item)
+  } catch {
+    return apiError("The title could not be saved right now.", 503)
   }
 }

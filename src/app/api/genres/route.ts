@@ -1,15 +1,8 @@
-import { NextResponse } from 'next/server'
-import { tmdb } from '@/lib/tmdb'
+import { NextResponse } from "next/server"
+import { genres } from "@/lib/titles"
 
-export async function GET() {
-  try {
-    const genres = await tmdb.getGenres()
-    return NextResponse.json(genres)
-  } catch (error) {
-    console.error('Error fetching genres:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch genres' },
-      { status: 500 }
-    )
-  }
+export function GET(request: Request) {
+  const type = new URL(request.url).searchParams.get("type")
+  const choices = type === "tv" ? genres.tv : genres.movie
+  return NextResponse.json(choices.map(([id, name]) => ({ id, name })))
 }

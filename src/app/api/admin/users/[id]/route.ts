@@ -1,58 +1,27 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/db'
+import { NextResponse } from "next/server"
+import { z } from "zod"
+import { currentUser } from "@/lib/auth"
+import { allowMutation, apiError, readJson } from "@/lib/http"
+import { clearProfileField, moderateUser } from "@/lib/moderation"
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const session = await getServerSession(authOptions)
-    
-    if (!session?.user?.isAdmin) {
-      return NextResponse.json({ error: 'Unauthorized - Admin access required' }, { status: 401 })
-    }
+export async function PATCH(request: Request, { params }: RouteContext<"/api/admin/users/[id]">) {
+  const user = await currentUser()
+  if (!user?.isAdmin) return apiError("Administrator access is required.", user ? 403 : 401)
+  if (!allowMutation(user.id, "moderation")) return apiError("Too many moderation actions. Try again in a minute.", 429)
+  const input = z.object({ field: z.enum(["name", "bio", "avatar"]), reason: z.string().trim().min(5).max(500) }).strict().safeParse(await readJson(request))
+  if (!input.success) return apiError("Choose a profile field and enter a reason of 5–500 characters.", 400)
+  const outcome = await clearProfileField(user.id, (await params).id, input.data.field, input.data.reason)
+  if (outcome === "protected") return apiError("Administrator access is required.", 403)
+  if (outcome === "missing") return apiError("User not found.", 404)
+  return new NextResponse(null, { status: 204 })
+}
 
-    // Check if user exists
-    const user = await prisma.user.findUnique({
-      where: { id: params.id },
-    })
-
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 })
-    }
-
-    // Prevent deleting admin users (optional safety measure)
-    if (user.isAdmin) {
-      return NextResponse.json({ error: 'Cannot delete admin users' }, { status: 400 })
-    }
-
-    // Delete user and all related data
-    await prisma.user.delete({
-      where: { id: params.id },
-    })
-
-    // Log the action
-    await prisma.moderationLog.create({
-      data: {
-        adminId: session.user.id,
-        userId: params.id,
-        action: 'DELETE_USER',
-        entityType: 'user',
-        entityId: params.id,
-        reason: 'User deleted by admin',
-      },
-    })
-
-    return NextResponse.json({
-      message: 'User deleted successfully',
-    })
-  } catch (error) {
-    console.error('Error deleting user:', error)
-    return NextResponse.json(
-      { error: 'Failed to delete user' },
-      { status: 500 }
-    )
-  }
+export async function DELETE(_request: Request, { params }: RouteContext<"/api/admin/users/[id]">) {
+  const user = await currentUser()
+  if (!user?.isAdmin) return apiError("Administrator access is required.", user ? 403 : 401)
+  if (!allowMutation(user.id, "moderation")) return apiError("Too many moderation actions. Try again in a minute.", 429)
+  const outcome = await moderateUser(user.id, (await params).id, "delete", "Account deleted by an administrator.")
+  if (outcome === "protected") return apiError("Administrator accounts are protected.", 403)
+  if (outcome === "missing") return apiError("User not found.", 404)
+  return new NextResponse(null, { status: 204 })
 }

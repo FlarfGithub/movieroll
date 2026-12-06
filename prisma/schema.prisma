@@ -2,25 +2,29 @@
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "sqlite"
-  url      = env("DATABASE_URL")
+
 }
 
 model User {
   id            String   @id @default(cuid())
   email         String   @unique
+  emailVerified DateTime?
   username      String   @unique
   password      String
   name          String?
   bio           String?
   avatar        String?
+  watchlistPrivate Boolean @default(false)
   isAdmin       Boolean  @default(false)
   isActive      Boolean  @default(true)
   isBanned      Boolean  @default(false)
+  sessionVersion Int     @default(0)
   bannedReason  String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -31,8 +35,29 @@ model User {
   likes         Like[]
   adminLogs     ModerationLog[] @relation("AdminModeration")
   userLogs      ModerationLog[] @relation("UserModeration")
+  following     Follow[] @relation("Following")
+  followers     Follow[] @relation("Followers")
+  reports       Report[]
+  posts         Post[]
+  restrictions  MemberRestriction[] @relation("MemberRestrictions")
+  restrictedBy  MemberRestriction[] @relation("RestrictedMember")
+  emailActions  EmailAction[]
 
   @@map("users")
+}
+
+model EmailAction {
+  userId         String
+  purpose        String
+  digest         String   @unique
+  email          String
+  sessionVersion Int
+  expiresAt      DateTime
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, purpose])
+  @@index([expiresAt])
+  @@map("email_actions")
 }
 
 model Movie {
@@ -45,6 +70,8 @@ model Movie {
   backdropPath    String?
   releaseDate     DateTime?
   voteAverage     Float?
+  ratingSource    String?
+  catalogGenresJson String?
   voteCount       Int?
   popularity      Float?
   adult           Boolean  @default(false)
@@ -74,6 +101,8 @@ model TVSeries {
   firstAirDate    DateTime?
   lastAirDate     DateTime?
   voteAverage     Float?
+  ratingSource    String?
+  catalogGenresJson String?
   voteCount       Int?
   popularity      Float?
   adult           Boolean  @default(false)
@@ -182,6 +211,7 @@ model WatchlistItem {
   movieId     String?
   tvSeriesId  String?
   addedAt     DateTime @default(now())
+  watchedAt   DateTime?
 
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   movie       Movie?    @relation(fields: [movieId], references: [id], onDelete: Cascade)
@@ -191,6 +221,8 @@ model WatchlistItem {
 
   @@unique([userId, movieId])
   @@unique([userId, tvSeriesId])
+  @@index([addedAt])
+  @@index([userId, addedAt])
   @@map("watchlist_items")
 }
 
@@ -213,6 +245,8 @@ model Roll {
 
   likes       Like[]
 
+  @@index([spunAt])
+  @@index([userId, spunAt])
   @@map("rolls")
 }
 
@@ -221,14 +255,21 @@ model Like {
   userId          String
   rollId          String?
   watchlistItemId String?
+  postId          String?
   createdAt       DateTime @default(now())
 
   user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   roll            Roll?           @relation(fields: [rollId], references: [id], onDelete: Cascade)
   watchlistItem   WatchlistItem?  @relation(fields: [watchlistItemId], references: [id], onDelete: Cascade)
 
+  post            Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([postId])
   @@unique([userId, rollId])
   @@unique([userId, watchlistItemId])
+  @@index([rollId])
+  @@index([watchlistItemId])
   @@map("likes")
 }
 
@@ -246,5 +287,130 @@ model ModerationLog {
   admin       User     @relation("AdminModeration", fields: [adminId], references: [id])
   user        User?    @relation("UserModeration", fields: [userId], references: [id])
 
+  @@index([createdAt])
   @@map("moderation_logs")
+}
+
+enum AppealStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+  SUPERSEDED
+}
+
+// Account IDs and usernames are snapshots so appeal decisions survive deletion.
+model BanAppeal {
+  id            String       @id @default(cuid())
+  accountId     String
+  banVersion    Int
+  username      String
+  banReason     String?
+  statement     String
+  status        AppealStatus @default(OPEN)
+  decision      String?
+  createdAt     DateTime     @default(now())
+  resolvedAt    DateTime?
+  @@unique([accountId, banVersion])
+  @@index([status, createdAt, id])
+  @@map("ban_appeals")
+}
+
+enum ContentCaseStatus {
+  NOTICE
+  OPEN
+  ACCEPTED
+  REJECTED
+  SUPERSEDED
+}
+
+// A case identifies the owner and the exact removal, even after the content is gone.
+model ContentCase {
+  id            String            @id @default(cuid())
+  accountId     String
+  username      String
+  entityType    String
+  entityId      String
+  threadId      String?
+  content       String
+  evidenceHash  String
+  reason        String
+  status        ContentCaseStatus @default(NOTICE)
+  statement     String?
+  decision      String?
+  createdAt     DateTime          @default(now())
+  submittedAt   DateTime?
+  resolvedAt    DateTime?
+  @@index([accountId, createdAt, id])
+  @@index([status, submittedAt, id])
+  @@map("content_cases")
+}
+
+model Follow {
+  followerId String
+  followingId String
+  createdAt DateTime @default(now())
+  follower User @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("Followers", fields: [followingId], references: [id], onDelete: Cascade)
+  @@id([followerId, followingId])
+  @@index([followingId])
+  @@map("follows")
+}
+
+enum RestrictionKind {
+  BLOCK
+  MUTE
+}
+
+model MemberRestriction {
+  ownerId String
+  targetId String
+  kind RestrictionKind
+  createdAt DateTime @default(now())
+  owner User @relation("MemberRestrictions", fields: [ownerId], references: [id], onDelete: Cascade)
+  target User @relation("RestrictedMember", fields: [targetId], references: [id], onDelete: Cascade)
+  @@id([ownerId, targetId, kind])
+  @@index([targetId, kind, ownerId])
+  @@map("member_restrictions")
+}
+
+model Report {
+  id String @id @default(cuid())
+  reporterId String?
+  targetKind String
+  targetId String
+  targetTitle String
+  targetUsername String
+  reason String
+  status String @default("OPEN")
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  // Keep the report actionable even after the reporter's account is deleted.
+  reporter User? @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  @@unique([reporterId, targetKind, targetId])
+  @@index([status, createdAt])
+  @@index([targetKind, targetId, status])
+  @@map("reports")
+}
+
+model Post {
+  id String @id @default(cuid())
+  userId String
+  body String
+  createdAt DateTime @default(now())
+  editedAt DateTime?
+  titleId Int?
+  titleType String?
+  title String?
+  rating Int?
+  spoiler Boolean @default(false)
+  parentId String?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent Post? @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Post[] @relation("Replies")
+  likes Like[]
+  @@index([createdAt, id])
+  @@index([userId, createdAt])
+  @@index([parentId, createdAt])
+  @@index([titleType, titleId])
+  @@map("posts")
 }

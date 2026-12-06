@@ -1,48 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/db'
+import { NextResponse } from "next/server"
+import { currentUser } from "@/lib/auth"
+import { apiError, pageNumber } from "@/lib/http"
+import { listUsers, moderationHistory } from "@/lib/moderation"
 
-export async function GET(request: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions)
-    
-    if (!session?.user?.isAdmin) {
-      return NextResponse.json({ error: 'Unauthorized - Admin access required' }, { status: 401 })
-    }
-
-    const users = await prisma.user.findMany({
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        name: true,
-        avatar: true,
-        isAdmin: true,
-        isActive: true,
-        isBanned: true,
-        bannedReason: true,
-        createdAt: true,
-        updatedAt: true,
-        _count: {
-          select: {
-            watchlist: true,
-            rolls: true,
-            likes: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    })
-
-    return NextResponse.json(users)
-  } catch (error) {
-    console.error('Error fetching users:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch users' },
-      { status: 500 }
-    )
-  }
+export async function GET(request: Request) {
+  const user = await currentUser()
+  if (!user?.isAdmin) return apiError("Administrator access is required.", user ? 403 : 401)
+  const params = new URL(request.url).searchParams
+  const [accounts, history] = await Promise.all([
+    listUsers(pageNumber(params.get("page")), (params.get("q") ?? "").trim().slice(0, 100)),
+    moderationHistory(pageNumber(params.get("historyPage")), 25, (params.get("historyQ") ?? "").trim().slice(0, 100)),
+  ])
+  return NextResponse.json({ ...accounts, history })
 }

@@ -47,3 +47,25 @@ test
 prompt
 
 server.log
+!.env.example
+/src/generated/prisma/
+# SQLite databases and sidecars, including legacy Prisma databases.
+*.db
+*.db-*
+*.db.*
+*.sqlite
+*.sqlite-*
+*.sqlite.*
+*.sqlite3
+*.sqlite3-*
+*.sqlite3.*
+# Only the redistributable base indexes and source notice belong in Git.
+/db/*
+!/db/discovery/
+/db/discovery/*
+!/db/discovery/movies.json
+!/db/discovery/tv.json
+!/db/discovery/MOVIELENS-README.txt
+/prisma/db/
+__pycache__/
+*.pyc

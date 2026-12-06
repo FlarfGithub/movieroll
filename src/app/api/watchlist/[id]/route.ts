@@ -1,47 +1,23 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/db'
+import { NextResponse } from "next/server"
+import { currentUser } from "@/lib/auth"
+import { prisma } from "@/lib/db"
+import { z } from "zod"
+import { allowMutation, apiError, readJson } from "@/lib/http"
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const session = await getServerSession(authOptions)
-    
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
+export async function DELETE(_request: Request, { params }: RouteContext<"/api/watchlist/[id]">) {
+  const user = await currentUser()
+  if (!user) return apiError("Sign in to update your watchlist.", 401)
+  if (!allowMutation(user.id, "watchlist")) return apiError("Too many watchlist updates. Try again in a minute.", 429)
+  await prisma.watchlistItem.deleteMany({ where: { id: (await params).id, userId: user.id } })
+  return new NextResponse(null, { status: 204 })
+}
 
-    const watchlistItem = await prisma.watchlistItem.findFirst({
-      where: {
-        id: params.id,
-        userId: session.user.id,
-      },
-    })
-
-    if (!watchlistItem) {
-      return NextResponse.json(
-        { error: 'Watchlist item not found' },
-        { status: 404 }
-      )
-    }
-
-    await prisma.watchlistItem.delete({
-      where: {
-        id: params.id,
-      },
-    })
-
-    return NextResponse.json({
-      message: 'Removed from watchlist successfully',
-    })
-  } catch (error) {
-    console.error('Error removing from watchlist:', error)
-    return NextResponse.json(
-      { error: 'Failed to remove from watchlist' },
-      { status: 500 }
-    )
-  }
+export async function PATCH(request: Request, { params }: RouteContext<"/api/watchlist/[id]">) {
+  const user = await currentUser()
+  if (!user) return apiError("Sign in to update your watchlist.", 401)
+  if (!allowMutation(user.id, "watchlist")) return apiError("Too many updates.", 429)
+  const input = z.object({ watched: z.boolean() }).strict().safeParse(await readJson(request))
+  if (!input.success) return apiError("Choose a watched status.", 400)
+  const result = await prisma.watchlistItem.updateMany({ where: { id: (await params).id, userId: user.id }, data: { watchedAt: input.data.watched ? new Date() : null } })
+  return result.count ? new NextResponse(null, { status: 204 }) : apiError("Saved title not found.", 404)
 }

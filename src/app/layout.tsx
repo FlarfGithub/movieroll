@@ -1,53 +1,33 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-import { Toaster } from "@/components/ui/toaster";
-import SessionProviderWrapper from "@/components/providers/session-provider";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import type { Metadata } from "next"
+import { connection } from "next/server"
+import "@fontsource-variable/bricolage-grotesque"
+import "@fontsource/manrope/latin-400.css"
+import "@fontsource/manrope/latin-500.css"
+import "@fontsource/manrope/latin-600.css"
+import "@fontsource/manrope/latin-700.css"
+import "@fontsource/space-mono/latin-400.css"
+import "./globals.css"
+import { AppShell } from "@/components/app-shell"
+import { Toaster } from "@/components/ui/sonner"
+import SessionProvider from "@/components/providers/session-provider"
 
 export const metadata: Metadata = {
-  title: "MovieRoll - Vintage Film Discovery",
-  description: "Discover your next favorite film with our vintage movie recommendation engine. Spin the camera roll and get personalized movie recommendations.",
-  keywords: ["MovieRoll", "movies", "film discovery", "recommendations", "vintage cinema", "movie app"],
-  authors: [{ name: "MovieRoll Team" }],
-  openGraph: {
-    title: "MovieRoll - Vintage Film Discovery",
-    description: "Discover your next favorite film with our vintage movie recommendation engine",
-    url: "https://movieroll.app",
-    siteName: "MovieRoll",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "MovieRoll - Vintage Film Discovery",
-    description: "Discover your next favorite film with our vintage movie recommendation engine",
-  },
-};
+  title: { default: "MovieRoll — Movie and TV roulette", template: "%s · MovieRoll" },
+  description: "Spin a live movie and TV reel, save your picks, and see what the community is discovering.",
+  authors: [{ name: "Stan Eric Andrei (Flarf)" }],
+}
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  await connection()
+
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
-      >
-        <SessionProviderWrapper>
-          {children}
-          <Toaster />
-        </SessionProviderWrapper>
+    <html lang="en" className="dark">
+      <body>
+        <SessionProvider>
+          <AppShell>{children}</AppShell>
+          <Toaster theme="dark" position="bottom-right" />
+        </SessionProvider>
       </body>
     </html>
-  );
+  )
 }

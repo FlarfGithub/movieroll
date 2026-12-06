@@ -1,43 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getUserByUsername } from '@/lib/auth'
+import { NextResponse } from "next/server"
+import { apiError } from "@/lib/http"
+import { publicProfile } from "@/lib/library"
+import { currentUser } from "@/lib/auth"
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { username: string } }
-) {
-  try {
-    const user = await getUserByUsername(params.username)
-
-    if (!user) {
-      return NextResponse.json(
-        { error: 'User not found' },
-        { status: 404 }
-      )
-    }
-
-    if (!user.isActive || user.isBanned) {
-      return NextResponse.json(
-        { error: 'User account is inactive or banned' },
-        { status: 403 }
-      )
-    }
-
-    // Return public user information
-    return NextResponse.json({
-      id: user.id,
-      username: user.username,
-      name: user.name,
-      bio: user.bio,
-      avatar: user.avatar,
-      createdAt: user.createdAt,
-      isActive: user.isActive,
-      isBanned: user.isBanned,
-    })
-  } catch (error) {
-    console.error('Error fetching user profile:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch user profile' },
-      { status: 500 }
-    )
-  }
+export async function GET(_request: Request, { params }: RouteContext<"/api/users/[username]">) {
+  const viewer = await currentUser()
+  const user = await publicProfile((await params).username, viewer?.id)
+  if (!user) return apiError("Profile not found.", 404)
+  return NextResponse.json({ ...user, _count: { ...user._count, watchlist: user.watchlistPrivate && viewer?.id !== user.id ? null : user._count.watchlist } })
 }

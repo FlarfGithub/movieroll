@@ -1,66 +1,25 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/db'
+import { NextResponse } from "next/server"
+import { z } from "zod"
+import { currentUser } from "@/lib/auth"
+import { allowMutation, apiError, readJson } from "@/lib/http"
+import { moderateUser } from "@/lib/moderation"
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const session = await getServerSession(authOptions)
-    
-    if (!session?.user?.isAdmin) {
-      return NextResponse.json({ error: 'Unauthorized - Admin access required' }, { status: 401 })
-    }
+const input = z.discriminatedUnion("ban", [
+  z.object({ ban: z.literal(true), reason: z.string().trim().min(1).max(280) }),
+  z.object({ ban: z.literal(false) }),
+])
 
-    const { ban, reason } = await request.json()
+export async function POST(request: Request, { params }: RouteContext<"/api/admin/users/[id]/ban">) {
+  const user = await currentUser()
+  if (!user?.isAdmin) return apiError("Administrator access is required.", user ? 403 : 401)
+  if (!allowMutation(user.id, "moderation")) return apiError("Too many moderation actions. Try again in a minute.", 429)
+  const parsed = input.safeParse(await readJson(request))
+  if (!parsed.success) return apiError("Enter a moderation reason of up to 280 characters.", 400)
 
-    // Check if user exists
-    const user = await prisma.user.findUnique({
-      where: { id: params.id },
-    })
-
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 })
-    }
-
-    // Prevent banning admin users (optional safety measure)
-    if (user.isAdmin) {
-      return NextResponse.json({ error: 'Cannot ban admin users' }, { status: 400 })
-    }
-
-    // Update user status
-    const updatedUser = await prisma.user.update({
-      where: { id: params.id },
-      data: {
-        isBanned: ban,
-        isActive: !ban,
-        bannedReason: ban ? reason : null
-      },
-    })
-
-    // Log the action
-    await prisma.moderationLog.create({
-      data: {
-        adminId: session.user.id,
-        userId: params.id,
-        action: ban ? 'BAN_USER' : 'UNBAN_USER',
-        entityType: 'user',
-        entityId: params.id,
-        reason: ban ? reason : 'User unbanned by admin',
-      },
-    })
-
-    return NextResponse.json({
-      message: ban ? 'User banned successfully' : 'User unbanned successfully',
-      user: updatedUser,
-    })
-  } catch (error) {
-    console.error('Error updating user status:', error)
-    return NextResponse.json(
-      { error: 'Failed to update user status' },
-      { status: 500 }
-    )
-  }
+  const action = parsed.data.ban ? "ban" : "unban"
+  const reason = parsed.data.ban ? parsed.data.reason : "Account access restored."
+  const outcome = await moderateUser(user.id, (await params).id, action, reason)
+  if (outcome === "protected") return apiError("Administrator accounts are protected.", 403)
+  if (outcome === "missing") return apiError("User not found.", 404)
+  return new NextResponse(null, { status: 204 })
 }
