@@ -1,4 +1,4 @@
-# 🎬 MovieRoll - Vintage Film Discovery App
+# 🎬 MovieRoll - Film Discovery App
 
 Ever spent more time deciding what to watch than actually watching it? MovieRoll is a film and TV discovery app built around an animated movie roll. Spin it, find something new, save it for later and share your thoughts with other movie lovers.
 
@@ -26,7 +26,7 @@ Ever spent more time deciding what to watch than actually watching it? MovieRoll
 
 ### 🎯 Core Functionality
 
-- **🎰 Vintage Camera Roll Interface:** Spin for a random film or TV series, with preloaded posters, sound effects and the option to reveal your pick early.
+- **🎰 Roll Interface:** Spin for a random film or TV series, with preloaded posters, sound effects and the option to reveal your pick early.
 - **🎬 Independent Movie Catalog:** A large, regularly updated library of movies and series from MovieLens, TVmaze, Wikipedia and Wikidata. No IMDb or TMDb API keys required.
 - **⭐ Smart Filtering:** Narrow your roll by genre, decade, exact release year and minimum rating. All discovery titles have downloaded artwork and a synopsis, including unrated releases.
 - **🔍 Title Search:** Find a specific movie or series by name and release year, with paginated results.
